@@ -1,6 +1,7 @@
 boto3
 pandas
 ortools
+matplotlib
 numpy
 python-dotenv
 pyarrow

@@ -40,7 +40,7 @@ Record any assumptions about a stable request mix, token usage, pricing, and one
 
 ## Sensitivity analysis
 
-Run both objectives at baseline. Change one planning input at a time to isolate its effect. Include scenarios relevant to the workload, a deliberately infeasible case, and alternate latency statistics where useful. Keep recorded observations intact.
+Run both objectives at baseline. Change one planning input at a time to isolate its effect, and pair each change with the objective under which it can alter the selection (for example, maximize quality for budget cases). Include scenarios relevant to the workload, a deliberately infeasible case, and alternate latency statistics where useful. Keep recorded observations intact.
 
 ## Expected outputs
 
@@ -48,13 +48,13 @@ Show the per-model input table, projected spend, per-constraint eligibility, and
 
 ## Results and discussion
 
-After solving, explain the trade-offs, binding requirements, ties and infeasibility. Describe measurement and extrapolation limits. Until the solve runs, report benchmark evidence and pre-solver eligibility only.
+Explain the trade-offs, which bounds bind in each case, ties and infeasibility. Describe measurement and extrapolation limits.
 
-## Proposed solver interface for Kenneth
+## Solver
 
-`solve_model_selection(model_inputs, *, objective, budget_usd, min_quality, max_latency_seconds)`
+`solve_model_selection(model_inputs, *, objective, budget_usd, min_quality, max_latency_seconds)` in [google_or_function.py](google_or_function.py) builds the binary integer program above in Google OR-Tools (SCIP backend, CBC fallback).
 
 - `model_inputs` is a pandas DataFrame with one row per model and columns `model_name`, `monthly_cost_usd`, `mean_quality`, and `latency_seconds`. Costs already include monthly volume. Latency is the scenario's chosen generation statistic.
-- `objective` is `min_cost` or `max_quality`. All three bounds are inclusive. Use full input precision and agree on any solver-specific scaling or feasibility tolerance.
-- Return a plain dict with `status` and `selected_model`. Proposed statuses are `optimal`, `feasible`, `infeasible`, and `unknown`. Return the input model name when a solution is available and `None` otherwise. A feasible status indicates that optimality is still unproven.
-- Report ties using the other objective as a secondary criterion, followed by model name if still tied, subject to team agreement. The notebook joins the returned model name to its own benchmark table for reporting.
+- `objective` is `min_cost` or `max_quality`. All three bounds are inclusive.
+- The function returns a dict with `status` (`optimal`, `feasible`, `infeasible` or `unknown`) and `selected_model`, the model whose decision variable x_m equals 1 in the solver's solution, or `None` when no solution exists.
+- Ties are broken lexicographically by re-solving: the primary objective is held at its optimum while the other objective is optimized, then by model name.

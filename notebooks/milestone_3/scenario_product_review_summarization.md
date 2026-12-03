@@ -40,34 +40,34 @@ Assume benchmark-like token use, one billed generation per request and a workloa
 
 ## Sensitivity analysis
 
-All overrides are hypothetical. Each sensitivity changes one baseline parameter.
+All overrides are hypothetical. Each sensitivity changes one baseline parameter. Budget and volume cases maximize quality, because a tighter budget cannot change a minimum-cost selection unless it excludes the cheapest eligible model.
 
 | Case | Objective | Override | Purpose |
 |---|---|---|---|
 | 1. Baseline cost | Minimize cost | None | Compare feasible models on inference spend. |
 | 2. Baseline quality | Maximize quality | None | Compare feasible models on mean judge quality. |
-| 3. Reduced budget | Minimize cost | USD 11.30 | Tests a budget that still allows a higher-quality alternative to the cheapest model. |
+| 3. Reduced budget | Maximize quality | USD 11.30 | Tests a budget that prices out the highest-quality model but still allows a higher-quality alternative to the cheapest model. |
 | 4. Stricter P95 | Minimize cost | P95 cap of 1.5 s | Tests a quicker refresh target that rules out the two lower-cost baseline candidates. |
 | 5. Stricter quality | Minimize cost | Quality floor of 4.87 | Tests a higher bar for summaries shown to customers. |
 | 6. Infeasible budget | Minimize cost | USD 4 | Tests a budget below every projected model cost. |
 
 ## Expected outputs
 
-Report per-model quality, latency, sample counts and projected monthly inference spend, along with eligibility by constraint. After solver integration, report solver status and the selected model and metrics when a solution is available.
+Report per-model quality, latency, sample counts and projected monthly inference spend, along with eligibility by constraint. Report solver status and the selected model and metrics when a solution is available.
 
 ## Results and discussion
 
 Nova Lite is the least expensive model. Qwen has the lowest median generation latency. Llama Scout has the highest mean judge score and the lowest P95, with slightly higher projected cost than Qwen. All four models' observed judge scores ranged from 4.67 to 5.00, so the small mean differences are sensitive to the benchmark sample and rubric.
 
+Minimizing cost selects Nova Lite (USD 4.51/month, quality 4.846) and maximizing quality selects Llama Scout (USD 11.53/month, quality 4.893). At USD 11.30 (case 3), Llama Scout drops out and Qwen (4.880, USD 11.22/month) is the best feasible model. A 1.5 s P95 cap (case 4) excludes Nova Lite and Qwen, so the cost objective selects Llama Scout at 2.6 times Nova Lite's spend. A 4.87 floor (case 5) selects Qwen. At USD 4 (case 6) no model is feasible. The spread in mean quality is under 0.05 points, so Nova Lite is defensible unless the latency target matters.
+
 The benchmark has 25 successful generations and 25 successful evaluations per model. The linear-interpolated P95 uses observations near the top of this small sample and offers limited evidence about production tail latency. The analysis retains all successful observations and displays mean, median and maximum alongside P95.
 
-The notebook reports eligibility against the scenario bounds. Optimization results remain pending Kenneth's implementation.
+## Solver
 
-## Proposed solver interface for Kenneth
-
-`solve_model_selection(model_inputs, *, objective, budget_usd, min_quality, max_latency_seconds)`
+`solve_model_selection(model_inputs, *, objective, budget_usd, min_quality, max_latency_seconds)` in [google_or_function.py](google_or_function.py) builds the binary integer program above in Google OR-Tools (SCIP backend, CBC fallback).
 
 - `model_inputs` is a pandas DataFrame with one row per model and columns `model_name`, `monthly_cost_usd`, `mean_quality`, and `latency_seconds`. Costs already include monthly volume. Latency is the scenario's chosen generation statistic.
-- `objective` is `min_cost` or `max_quality`. All three bounds are inclusive. Use full input precision and agree on any solver-specific scaling or feasibility tolerance.
-- Return a plain dict with `status` and `selected_model`. Proposed statuses are `optimal`, `feasible`, `infeasible`, and `unknown`. Return the input model name when a solution is available and `None` otherwise. A feasible status indicates that optimality is still unproven.
-- Report ties using the other objective as a secondary criterion, followed by model name if still tied, subject to team agreement. The notebook joins the returned model name to its own benchmark table for reporting.
+- `objective` is `min_cost` or `max_quality`. All three bounds are inclusive.
+- The function returns a dict with `status` (`optimal`, `feasible`, `infeasible` or `unknown`) and `selected_model`, the model whose decision variable x_m equals 1 in the solver's solution, or `None` when no solution exists.
+- Ties are broken lexicographically by re-solving: the primary objective is held at its optimum while the other objective is optimized, then by model name.

@@ -1,0 +1,8 @@
+,Scenario 1 (baseline),Scenario 2 (Nova Lite 80k),Change
+Status,optimal,optimal,-
+Total monthly cost (USD/month),USD 66.06,USD 77.61,+11.55 USD (+17.5%)
+Avg quality (volume-weighted),4.781,4.776,-0.005
+Avg P95 latency (s),1.29 s,1.30 s,+0.01 s
+Quality floors met,True,True,-
+Budget met,True,True,-
+Nova Lite used / capacity,"200,000 / 200,000","80,000 / 80,000",-

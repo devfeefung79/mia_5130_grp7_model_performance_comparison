@@ -8,3 +8,4 @@ pyarrow
 scikit-learn
 rouge-score
 bert-score
+seaborn
